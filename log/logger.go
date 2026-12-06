@@ -180,6 +180,8 @@ type flushI interface{ Flush() error }
 // It iterates through all the writer-encoder pairs and checks if the writer supports flushing.
 // For multiLevelWriter, it recursively flushes all underlying writers that support flushing.
 // Returns the first error encountered during flushing, or nil if all flush operations succeed.
+// Applications using a buffered writer should call Flush before triggering a Fatal record.
+// 使用缓冲 writer 的应用应在触发 Fatal 记录前调用 Flush。
 func (l *Logger) Flush() (err error) {
 	eg := errgroup.Group{}
 	for _, writerEncoder := range l.writerEncoders {
@@ -261,6 +263,13 @@ func (l *Logger) Error() Record {
 }
 
 // Fatal create a new Record with fatal level setting.
+// When the record is done, the logger writes it and then calls os.Exit(1),
+// skipping any deferred functions, so buffered log entries may be lost.
+// Call Flush before triggering a Fatal record when using a buffered writer.
+// Fatal 创建一个具有 fatal 级别的 Record。
+// 记录完成时，logger 会先写入日志，然后调用 os.Exit(1) 并跳过所有 defer，
+// 因此缓冲中的日志可能丢失。
+// 使用缓冲 writer 时，应在触发 Fatal 记录前调用 Flush。
 func (l *Logger) Fatal() Record {
 	return l.Level(level.Fatal)
 }

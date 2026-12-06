@@ -245,8 +245,8 @@ func (bw *BufferedWriter) swapAndFlush() error {
 	}
 
 	// Start the asynchronous flush goroutine.
-	// 启动异步 flush goroutine。
 	// Flush errors are reported through ErrorHandler since there is no caller to return an error to.
+	// 启动异步 flush goroutine。
 	// flush 错误通过 ErrorHandler 上报，因为没有调用方可以接收返回值。
 	bw.wg.Add(1)
 	go func(toWrite *bytes.Buffer) {

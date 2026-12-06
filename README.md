@@ -316,6 +316,23 @@ logger := log.New(
 )
 ```
 
+#### Fatal Level and Buffered Writing
+
+The `Fatal` level calls `os.Exit(1)` after the record is written, so **no deferred functions will run**.
+
+When using `BufferedWriter` (which uses asynchronous double-buffer flushing), `os.Exit(1)` may terminate the process before the buffered data is flushed to its target, losing those log entries.
+
+Recommendations (consistent with libraries such as `zap`):
+
+- Configure a non-buffered writer for the `Fatal` level so fatal entries are written immediately;
+- If using `BufferedWriter`, call `Logger.Flush()` before triggering `Fatal` to at least flush previously accumulated entries.
+
+```go
+// Correct approach: Flush before triggering Fatal
+logger.Flush()
+logger.Fatal().Msg("fatal error occurred").Done()
+```
+
 ### Performance Optimization Recommendations
 
 1. **Use Buffered Writer**: For frequent log writing operations, using a buffered writer can significantly improve performance

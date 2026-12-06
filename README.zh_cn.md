@@ -316,6 +316,23 @@ logger := log.New(
 )
 ```
 
+#### Fatal 级别与缓冲写入
+
+`Fatal` 级别在记录完成后会调用 `os.Exit(1)` 退出进程，因此**所有 `defer` 都不会执行**。
+
+当使用 `BufferedWriter`（内部为异步双缓冲刷新）时，`os.Exit(1)` 可能在缓冲数据尚未刷新到目标前终止进程，导致已缓冲的日志丢失。
+
+建议（与 `zap` 等库的处理方式一致）：
+
+- 为 `Fatal` 级别单独配置不带缓冲的 writer，确保 Fatal 日志即时落盘；
+- 若使用 `BufferedWriter`，在触发 `Fatal` 前调用 `Logger.Flush()`，至少能保证此前累积的日志落盘。
+
+```go
+// 正确做法：在触发 Fatal 前先 Flush
+logger.Flush()
+logger.Fatal().Msg("fatal error occurred").Done()
+```
+
 ### 性能优化建议
 
 1. **使用缓冲写入器**: 对于频繁的日志写入操作，使用缓冲写入器可以显著提高性能
