@@ -253,3 +253,29 @@ type errorWriter struct{}
 func (w *errorWriter) Write(_ []byte) (int, error) {
 	return 0, io.ErrUnexpectedEOF
 }
+
+func TestBufferedWriter_AsyncFlushErrorGoesToErrorHandler(t *testing.T) {
+	origHandler := ErrorHandler
+	defer func() { ErrorHandler = origHandler }()
+
+	var mu sync.Mutex
+	var gotErr error
+	ErrorHandler = func(err error) {
+		mu.Lock()
+		gotErr = err
+		mu.Unlock()
+	}
+
+	// Write exactly fills the buffer to trigger an async flush; the underlying writer returns an error.
+	// 写入恰好填满缓冲区，触发异步 flush；底层 writer 返回错误。
+	bw := NewBufferedWriter(&errorWriter{}, 5)
+
+	_, err := bw.Write([]byte("hello"))
+	require.NoError(t, err)
+	bw.wg.Wait()
+
+	mu.Lock()
+	defer mu.Unlock()
+	require.Error(t, gotErr, "async flush error should reach ErrorHandler")
+	assert.Equal(t, io.ErrUnexpectedEOF, gotErr)
+}

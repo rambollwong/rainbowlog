@@ -3,7 +3,6 @@ package log
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io"
 	"os"
 	"sync"
@@ -245,17 +244,15 @@ func (bw *BufferedWriter) swapAndFlush() error {
 		bw.bufCurrent = bw.bufA
 	}
 
-	// Start the asynchronous flush goroutine
+	// Start the asynchronous flush goroutine.
+	// 启动异步 flush goroutine。
+	// Flush errors are reported through ErrorHandler since there is no caller to return an error to.
+	// flush 错误通过 ErrorHandler 上报，因为没有调用方可以接收返回值。
 	bw.wg.Add(1)
 	go func(toWrite *bytes.Buffer) {
 		defer bw.wg.Done()
-		e := bw.flushBuffer(toWrite)
-		if e != nil {
-			// Use panic instead of returning an error because this is running in a goroutine.
-			// Consider using a more graceful error handling mechanism, such as logging the error
-			// and possibly notifying the user or taking corrective action.
-			// For now, we will log the error and continue.
-			fmt.Fprintf(os.Stderr, "failed to flush buffer: %v\n", e)
+		if e := bw.flushBuffer(toWrite); e != nil && ErrorHandler != nil {
+			ErrorHandler(e)
 		}
 	}(toWrite)
 

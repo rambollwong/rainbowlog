@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// newJSONLogger constructs a logger that writes JSON output to buf with default meta keys.
 // newJSONLogger 构造一个将 JSON 输出写入 buf 的 logger，并启用默认 meta keys。
 func newJSONLogger(buf *bytes.Buffer) *Logger {
 	return New(
@@ -24,6 +25,7 @@ func newJSONLogger(buf *bytes.Buffer) *Logger {
 	)
 }
 
+// decodeJSON decodes the single-line JSON in buf into a map and asserts it is valid JSON.
 // decodeJSON 将 buf 中的单行 JSON 解码为 map，并校验其为合法 JSON。
 func decodeJSON(t *testing.T, buf *bytes.Buffer) map[string]any {
 	t.Helper()
@@ -42,6 +44,7 @@ func TestLogger_JSONBasicFields(t *testing.T) {
 	assert.Equal(t, "hello", m[MsgFieldName])
 	assert.Equal(t, "alice", m["name"])
 	assert.Equal(t, float64(30), m["age"])
+	// meta fields
 	// meta 字段
 	assert.Equal(t, "INFO", m[MetaLevelFieldName])
 	assert.NotEmpty(t, m[MetaTimeFieldName])
