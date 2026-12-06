@@ -259,3 +259,140 @@ func TestLogger_ConsoleOutput(t *testing.T) {
 	assert.Contains(t, out.String(), "console")
 	assert.Contains(t, out.String(), "key=val")
 }
+
+func TestLogger_CustomMetaKeys(t *testing.T) {
+	buf := &bytes.Buffer{}
+	l := New(
+		WithLevel(level.Info),
+		WithMetaKeys(MetaLevelFieldName, MsgFieldName),
+		WithConsolePrint(false),
+		AppendsEncoderWriters(JsonEnc, buf),
+	)
+
+	l.Info().Str("k", "v").Msg("m").Done()
+
+	m := decodeJSON(t, buf)
+	assert.Equal(t, "INFO", m[MetaLevelFieldName])
+	assert.Equal(t, "m", m[MsgFieldName])
+	assert.Equal(t, "v", m["k"])
+	// Only the configured meta keys are emitted.
+	// 只输出配置的 meta keys。
+	assert.NotContains(t, m, MetaTimeFieldName)
+	assert.NotContains(t, m, MetaCallerFieldName)
+}
+
+func TestLogger_TimeFormatUnix(t *testing.T) {
+	buf := &bytes.Buffer{}
+	l := New(
+		WithMetaKeys(MetaTimeFieldName, MsgFieldName),
+		WithTimeFormat(TimeFormatUnix),
+		WithConsolePrint(false),
+		AppendsEncoderWriters(JsonEnc, buf),
+	)
+
+	l.Info().Msg("m").Done()
+
+	m := decodeJSON(t, buf)
+	// UNIX time is serialized as a JSON number, not a string.
+	// UNIX 时间序列化为 JSON 数字，而不是字符串。
+	assert.IsType(t, float64(0), m[MetaTimeFieldName])
+}
+
+func TestLogger_CallerMarshalFuncNil(t *testing.T) {
+	buf := &bytes.Buffer{}
+	l := New(
+		WithDefault(),
+		WithCallerMarshalFunc(nil),
+		WithConsolePrint(false),
+		AppendsEncoderWriters(JsonEnc, buf),
+	)
+
+	l.Info().Msg("m").Done()
+
+	m := decodeJSON(t, buf)
+	assert.NotContains(t, m, MetaCallerFieldName)
+}
+
+func TestLogger_CustomLevelFieldMarshal(t *testing.T) {
+	buf := &bytes.Buffer{}
+	l := New(
+		WithDefault(),
+		WithLevelFieldMarshalFunc(func(lv level.Level) string { return "LVL:" + lv.String() }),
+		WithConsolePrint(false),
+		AppendsEncoderWriters(JsonEnc, buf),
+	)
+
+	l.Info().Msg("m").Done()
+
+	m := decodeJSON(t, buf)
+	assert.Equal(t, "LVL:info", m[MetaLevelFieldName])
+}
+
+func TestLogger_SubLoggerOutput(t *testing.T) {
+	buf := &bytes.Buffer{}
+	parent := newJSONLogger(buf)
+	sub := parent.SubLogger(WithLabels("child"))
+
+	sub.Info().Str("k", "v").Msg("sub").Done()
+
+	m := decodeJSON(t, buf)
+	assert.Equal(t, "sub", m[MsgFieldName])
+	assert.Equal(t, "v", m["k"])
+	assert.Equal(t, "child", m[MetaLabelFieldName])
+}
+
+func TestLogger_MultipleEncoders(t *testing.T) {
+	jsonBuf := &bytes.Buffer{}
+	textBuf := &bytes.Buffer{}
+	l := New(
+		WithDefault(),
+		WithConsolePrint(false),
+		AppendsEncoderWriters(JsonEnc, jsonBuf),
+		AppendsEncoderWriters(TextEnc, textBuf),
+	)
+
+	l.Info().Str("k", "v").Msg("multi-enc").Done()
+
+	m := decodeJSON(t, jsonBuf)
+	assert.Equal(t, "multi-enc", m[MsgFieldName])
+	assert.Equal(t, "v", m["k"])
+
+	assert.Contains(t, textBuf.String(), "multi-enc")
+	assert.Contains(t, textBuf.String(), "k=v")
+}
+
+func TestLogger_WithDoneFunc(t *testing.T) {
+	buf := &bytes.Buffer{}
+	l := newJSONLogger(buf)
+
+	var doneMsg string
+	l.Info().Msg("hello").WithDoneFunc(func(msg string) { doneMsg = msg }).Done()
+
+	assert.Equal(t, "hello", doneMsg)
+}
+
+func TestLogger_ConsoleRainbowOutput(t *testing.T) {
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	old := os.Stdout
+	os.Stdout = w
+	defer func() { os.Stdout = old }()
+
+	// WithDefault enables consoleColor by default; WithConsolePrint(true) turns on the console packer.
+	// WithDefault 默认启用 consoleColor；WithConsolePrint(true) 开启 console packer。
+	l := New(WithDefault(), WithConsolePrint(true))
+	l.Info().Str("k", "v-12345").Msg("rainbow-msg").Done()
+
+	require.NoError(t, w.Close())
+	var out bytes.Buffer
+	_, err = io.Copy(&out, r)
+	require.NoError(t, err)
+	require.NoError(t, r.Close())
+
+	s := out.String()
+	assert.Contains(t, s, "\x1b[", "rainbow console should emit ANSI color codes")
+	assert.Contains(t, s, "\x1b[0m", "rainbow console should emit color reset")
+	assert.Contains(t, s, "rainbow-msg")
+	assert.Contains(t, s, "k=")
+	assert.Contains(t, s, "v-12345")
+}
