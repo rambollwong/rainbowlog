@@ -123,6 +123,9 @@ func (r *LogRecord) IgnoreCaller() Record {
 }
 
 func (r *LogRecord) strikeOrNot() bool {
+	if r.level == level.Disabled {
+		return true
+	}
 	if r.level >= r.logger.level {
 		return false
 	}
