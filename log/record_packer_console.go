@@ -170,7 +170,6 @@ func (j *ConsolePacker) printRainbowEnd(dst *[]byte, metaIdx int, i int) {
 }
 
 func (j *ConsolePacker) createMeta() {
-	j.meta = bytesPool.Get()
 	// begin
 	*j.meta = j.writerEncoderPair.enc.BeginMarker(*j.meta)
 	// range meta keys
@@ -242,12 +241,13 @@ func (j *ConsolePacker) Done() {
 	}
 	*j.meta = j.writerEncoderPair.enc.MetaEnd(*j.meta)
 	j.printRainbowEnd(j.meta, 1, endI)
-	// append meta and raw
-	*j.raw = j.writerEncoderPair.enc.ObjectData(*j.meta, *j.raw)
+	// append meta and raw into the meta buffer, keeping raw independent to avoid aliasing
+	// 将 meta 与 raw 拼接到 meta 缓冲区，保持 raw 独立以避免两个缓冲区别名同一底层数组
+	*j.meta = j.writerEncoderPair.enc.ObjectData(*j.meta, *j.raw)
 	// append end
-	*j.raw = j.writerEncoderPair.enc.LineBreak(*j.raw)
+	*j.meta = j.writerEncoderPair.enc.LineBreak(*j.meta)
 	// write
-	_, err := j.writerEncoderPair.writer.WriteLevel(j.record.level, *j.raw)
+	_, err := j.writerEncoderPair.writer.WriteLevel(j.record.level, *j.meta)
 	if err != nil && ErrorHandler != nil {
 		ErrorHandler(err)
 	}

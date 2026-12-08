@@ -92,6 +92,9 @@ var (
 	GlobalTimeFormat = "2006-01-02 15:04:05.000"
 
 	GlobalLevelFieldMarshalFunc LevelFieldMarshalFunc = func(l level.Level) string {
+		if s := levelUpperCache[uint8(l)]; s != "" {
+			return s
+		}
 		return strings.ToUpper(l.String())
 	}
 
@@ -133,11 +136,49 @@ var (
 
 	shortCallerMap   = make(map[string]string) // fullCaller => shortCaller
 	shortCallerMapMu sync.RWMutex
+
+	longCallerMap   = make(map[callerKey]string) // {file, line} => "file:line"
+	longCallerMapMu sync.RWMutex
 )
 
+// levelUpperCache stores the upper-cased name of every Level, precomputed so that
+// GlobalLevelFieldMarshalFunc does not allocate on the hot path.
+// levelUpperCache 存储每个 Level 的大写名称，预计算以使 GlobalLevelFieldMarshalFunc 在热路径不产生分配。
+var levelUpperCache [256]string
+
+func init() {
+	for _, l := range []level.Level{
+		level.Trace, level.Debug, level.Info, level.Warn,
+		level.Error, level.Fatal, level.Panic, level.None, level.Disabled,
+	} {
+		levelUpperCache[uint8(l)] = strings.ToUpper(l.String())
+	}
+}
+
+// callerKey identifies a caller cache entry by file and line.
+// callerKey 通过文件和行号标识一个 caller 缓存项。
+type callerKey struct {
+	file string
+	line int
+}
+
 // LongCallerMarshalFunc is the default caller marshal function which returns the full file path with line number.
+// Results are cached per (file, line), so steady-state calls do not allocate.
+// LongCallerMarshalFunc 是默认的 caller marshal 函数，返回带行号的完整文件路径。
+// 结果按 (file, line) 缓存，因此稳态调用不产生分配。
 func LongCallerMarshalFunc(file string, line int) string {
-	return file + ":" + strconv.Itoa(line)
+	key := callerKey{file: file, line: line}
+	longCallerMapMu.RLock()
+	s, ok := longCallerMap[key]
+	longCallerMapMu.RUnlock()
+	if ok {
+		return s
+	}
+	s = file + ":" + strconv.Itoa(line)
+	longCallerMapMu.Lock()
+	longCallerMap[key] = s
+	longCallerMapMu.Unlock()
+	return s
 }
 
 // NewShortCallerMarshalFunc creates a caller marshal function that returns a shortened file path with line number.

@@ -221,11 +221,12 @@ func (l *Logger) Record() Record {
 		return nilRecord
 	}
 	r := l.recordPool.Get()
-	r.WithLabels(l.label)
 
-	// set default useIntDur and stack
+	// set default label, useIntDur and stack
+	// 设置默认的 label、useIntDur 和 stack
 	lr, ok := r.(*LogRecord)
 	if ok {
+		lr.label = l.label
 		lr.useIntDur = GlobalDurationValueUseInt
 		lr.stack = l.stack
 	}
