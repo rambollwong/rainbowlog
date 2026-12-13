@@ -558,7 +558,6 @@ func TestTextEncoder_Hex(t *testing.T) {
 	})
 }
 
-
 // ============================== Float slice tests ==============================
 
 func TestJsonEncoder_FloatSlices(t *testing.T) {

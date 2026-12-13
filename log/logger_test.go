@@ -404,5 +404,5 @@ func TestLogger_AppendsHooks(t *testing.T) {
 // nullWriter is a writer that discards all data.
 type nullWriter struct{}
 
-func (n *nullWriter) Write(b []byte) (int, error)           { return len(b), nil }
+func (n *nullWriter) Write(b []byte) (int, error)                     { return len(b), nil }
 func (n *nullWriter) WriteLevel(_ level.Level, b []byte) (int, error) { return len(b), nil }

@@ -3,8 +3,8 @@ package logger
 import (
 	"testing"
 
-	"github.com/rambollwong/rainbowlog/log"
 	"github.com/rambollwong/rainbowlog/level"
+	"github.com/rambollwong/rainbowlog/log"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
