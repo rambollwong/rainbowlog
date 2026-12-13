@@ -26,6 +26,6 @@ changelog:
 release:
   github:
     owner: rambollwong
-    repo: rainbowlog
+    name: rainbowlog
   draft: false
   prerelease: auto
